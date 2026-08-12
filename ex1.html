@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIB des Pays d'Afrique - D3 Visualization</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --africa-green: #2ecc71;
+            --africa-blue: #3498db;
+            --text-dark: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f3f4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .main-card {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        #title {
+            text-align: center;
+            font-size: 28px;
+            color: var(--text-dark);
+            margin-bottom: 10px;
+        }
+
+        #description {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+
+        .bar {
+            fill: var(--africa-blue);
+            transition: fill 0.3s ease;
+        }
+
+        .bar:hover {
+            fill: var(--africa-green);
+        }
+
+        #tooltip {
+            position: absolute;
+            background: rgba(44, 62, 80, 0.95);
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            pointer-events: none;
+            opacity: 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .axis-label {
+            font-size: 12px;
+            fill: #95a5a6;
+        }
+
+        .tick text {
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-card">
+        <h1 id="title">PIB de 15 Pays d'Afrique</h1>
+        <p id="description">Valeurs estimées en milliards de dollars US</p>
+        <div id="chart"></div>
+        
+        <div id="tooltip"></div>
+    </div>
+
+    <script>
+        // --- DONNÉES (15 Pays d'Afrique) ---
+        const data = [
+            { country: "Nigéria", gdp: 477, status: "Émergent" },
+            { country: "Égypte", gdp: 398, status: "Émergent" },
+            { country: "Afr. du Sud", gdp: 373, status: "Émergent" },
+            { country: "Algérie", gdp: 224, status: "En transition" },
+            { country: "Éthiopie", gdp: 156, status: "En développement" },
+            { country: "Maroc", gdp: 147, status: "En transition" },
+            { country: "Kenya", gdp: 112, status: "En transition" },
+            { country: "Angola", gdp: 93, status: "En développement" },
+            { country: "Côte d'Ivoire", gdp: 78, status: "En développement" },
+            { country: "Tanzanie", gdp: 75, status: "En développement" },
+            { country: "Ghana", gdp: 73, status: "En développement" },
+            { country: "RDC", gdp: 67, status: "En développement" },
+            { country: "Tunisie", gdp: 51, status: "En transition" },
+            { country: "Cameroun", gdp: 48, status: "En développement" },
+            { country: "Sénégal", gdp: 31, status: "En développement" }
+        ];
+
+        // --- CONFIGURATION ---
+        const margin = { top: 20, right: 30, bottom: 100, left: 70 };
+        const width = 800 - margin.left - margin.right;
+        const height = 500 - margin.top - margin.bottom;
+
+        const svg = d3.select("#chart")
+            .append("svg")
+            .attr("width", width + margin.left + margin.right)
+            .attr("height", height + margin.top + margin.bottom)
+            .append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
+
+        const tooltip = d3.select("#tooltip");
+
+        // --- ÉCHELLES ---
+        const x = d3.scaleBand()
+            .range([0, width])
+            .domain(data.map(d => d.country))
+            .padding(0.2);
+
+        const y = d3.scaleLinear()
+            .domain([0, d3.max(data, d => d.gdp) + 50])
+            .range([height, 0]);
+
+        // --- AXES ---
+        // Axe X
+        svg.append("g")
+            .attr("id", "x-axis")
+            .attr("transform", `translate(0, ${height})`)
+            .call(d3.axisBottom(x))
+            .selectAll("text")
+            .attr("transform", "translate(-10,0)rotate(-45)")
+            .style("text-anchor", "end");
+
+        // Axe Y
+        svg.append("g")
+            .attr("id", "y-axis")
+            .call(d3.axisLeft(y).ticks(10));
+
+        // Étiquette Y
+        svg.append("text")
+            .attr("transform", "rotate(-90)")
+            .attr("y", -50)
+            .attr("x", -height / 2)
+            .attr("class", "axis-label")
+            .style("text-anchor", "middle")
+            .text("PIB (Milliards de $)");
+
+        // --- BARRES ---
+        svg.selectAll(".bar")
+            .data(data)
+            .enter()
+            .append("rect")
+            .attr("class", "bar")
+            .attr("x", d => x(d.country))
+            .attr("y", d => y(d.gdp))
+            .attr("width", x.bandwidth())
+            .attr("height", d => height - y(d.gdp))
+            // INTERACTIVITÉ
+            .on("mouseover", (event, d) => {
+                tooltip.transition().duration(200).style("opacity", 1);
+                tooltip.html(`
+                    <strong>${d.country}</strong><br/>
+                    PIB: ${d.gdp} Mds USD<br/>
+                    Stade: <span style="color:#2ecc71">${d.status}</span>
+                `)
+                .style("left", (event.pageX + 15) + "px")
+                .style("top", (event.pageY - 60) + "px");
+            })
+            .on("mousemove", (event) => {
+                tooltip.style("left", (event.pageX + 15) + "px")
+                       .style("top", (event.pageY - 60) + "px");
+            })
+            .on("mouseout", () => {
+                tooltip.transition().duration(200).style("opacity", 0);
+            });
+
+    </script>
+</body>
+</html>

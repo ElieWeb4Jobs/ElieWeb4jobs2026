@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+    <title>Diagramme Arborescent - PIB Afrique</title>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <style>
+
+        :root{
+            --dark:#2c3e50;
+            --light:#f4f6f7;
+        }
+
+        body{
+            margin:0;
+            font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:var(--light);
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            min-height:100vh;
+        }
+
+        .main-card{
+            background:white;
+            padding:35px;
+            border-radius:18px;
+            box-shadow:0 15px 35px rgba(0,0,0,0.12);
+        }
+
+        #title{
+            text-align:center;
+            color:var(--dark);
+            margin-bottom:10px;
+            font-size:30px;
+        }
+
+        #description{
+            text-align:center;
+            color:#7f8c8d;
+            margin-bottom:25px;
+        }
+
+        svg{
+            display:block;
+            margin:auto;
+        }
+
+        .node{
+            stroke:white;
+            stroke-width:2px;
+            transition:0.3s;
+            cursor:pointer;
+        }
+
+        .node:hover{
+            opacity:0.85;
+            stroke:#000;
+        }
+
+        .label{
+            fill:white;
+            font-size:12px;
+            font-weight:bold;
+            pointer-events:none;
+        }
+
+        .value{
+            fill:white;
+            font-size:11px;
+            pointer-events:none;
+        }
+
+        #tooltip{
+            position:absolute;
+            opacity:0;
+            background:rgba(44,62,80,0.95);
+            color:white;
+            padding:12px;
+            border-radius:8px;
+            pointer-events:none;
+            transition:0.2s;
+            font-size:14px;
+            box-shadow:0 4px 10px rgba(0,0,0,0.25);
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="main-card">
+
+    <h1 id="title">Diagramme Arborescent du PIB Africain</h1>
+
+    <p id="description">
+        Taille des blocs proportionnelle au PIB des pays
+    </p>
+
+    <div id="chart"></div>
+
+    <div id="tooltip"></div>
+
+</div>
+
+<script>
+
+    // =========================
+    // DONNÉES
+    // =========================
+
+    const data = {
+        name: "Afrique",
+        children: [
+
+            { name: "Nigéria", value: 477 },
+            { name: "Égypte", value: 398 },
+            { name: "Afrique du Sud", value: 373 },
+            { name: "Algérie", value: 224 },
+            { name: "Éthiopie", value: 156 },
+            { name: "Maroc", value: 147 },
+            { name: "Kenya", value: 112 },
+            { name: "Angola", value: 93 },
+            { name: "Côte d'Ivoire", value: 78 },
+            { name: "Tanzanie", value: 75 },
+            { name: "Ghana", value: 73 },
+            { name: "RDC", value: 67 },
+            { name: "Tunisie", value: 51 },
+            { name: "Cameroun", value: 48 },
+            { name: "Sénégal", value: 31 }
+
+        ]
+    };
+
+    // =========================
+    // DIMENSIONS
+    // =========================
+
+    const width = 1000;
+    const height = 600;
+
+    const svg = d3.select("#chart")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
+
+    const tooltip = d3.select("#tooltip");
+
+    // =========================
+    // COULEURS
+    // =========================
+
+    const color = d3.scaleOrdinal()
+        .range([
+            "#1abc9c",
+            "#3498db",
+            "#9b59b6",
+            "#e67e22",
+            "#e74c3c",
+            "#2ecc71",
+            "#16a085",
+            "#2980b9",
+            "#8e44ad",
+            "#f39c12",
+            "#d35400",
+            "#27ae60",
+            "#c0392b",
+            "#7f8c8d",
+            "#34495e"
+        ]);
+
+    // =========================
+    // HIERARCHIE
+    // =========================
+
+    const root = d3.hierarchy(data)
+        .sum(d => d.value);
+
+    // =========================
+    // TREEMAP
+    // =========================
+
+    d3.treemap()
+        .size([width, height])
+        .padding(4)
+        (root);
+
+    // =========================
+    // BLOCS
+    // =========================
+
+    const nodes = svg.selectAll("g")
+        .data(root.leaves())
+        .enter()
+        .append("g")
+        .attr("transform", d => `translate(${d.x0},${d.y0})`);
+
+    // =========================
+    // RECTANGLES
+    // =========================
+
+    nodes.append("rect")
+        .attr("class", "node")
+        .attr("width", d => d.x1 - d.x0)
+        .attr("height", d => d.y1 - d.y0)
+        .attr("rx", 8)
+        .attr("fill", (d, i) => color(i))
+
+        // TOOLTIP
+        .on("mouseover", (event, d) => {
+
+            tooltip
+                .style("opacity", 1)
+                .html(`
+                    <strong>${d.data.name}</strong><br>
+                    PIB : ${d.data.value} milliards USD
+                `);
+
+        })
+
+        .on("mousemove", (event) => {
+
+            tooltip
+                .style("left", (event.pageX + 15) + "px")
+                .style("top", (event.pageY - 60) + "px");
+
+        })
+
+        .on("mouseout", () => {
+
+            tooltip.style("opacity", 0);
+
+        });
+
+    // =========================
+    // NOM DU PAYS
+    // =========================
+
+    nodes.append("text")
+        .attr("class", "label")
+        .attr("x", 10)
+        .attr("y", 22)
+        .text(d => d.data.name);
+
+    // =========================
+    // VALEUR PIB
+    // =========================
+
+    nodes.append("text")
+        .attr("class", "value")
+        .attr("x", 10)
+        .attr("y", 42)
+        .text(d => d.data.value + " Md");
+
+</script>
+
+</body>
+</html>

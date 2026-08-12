@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Carte Thermique - PIB Afrique</title>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <style>
+
+        :root{
+            --dark:#2c3e50;
+            --light:#f4f6f7;
+        }
+
+        body{
+            margin:0;
+            font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:var(--light);
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            min-height:100vh;
+        }
+
+        .main-card{
+            background:white;
+            padding:35px;
+            border-radius:18px;
+            box-shadow:0 15px 35px rgba(0,0,0,0.12);
+        }
+
+        #title{
+            text-align:center;
+            color:var(--dark);
+            margin-bottom:10px;
+            font-size:30px;
+        }
+
+        #description{
+            text-align:center;
+            color:#7f8c8d;
+            margin-bottom:30px;
+        }
+
+        .cell{
+            stroke:white;
+            stroke-width:2px;
+            transition:0.3s;
+            cursor:pointer;
+        }
+
+        .cell:hover{
+            stroke:#2c3e50;
+            stroke-width:4px;
+        }
+
+        .country-label{
+            font-size:12px;
+            fill:#2c3e50;
+            text-anchor:end;
+            font-weight:600;
+        }
+
+        .value-label{
+            font-size:12px;
+            fill:white;
+            font-weight:bold;
+            text-anchor:middle;
+        }
+
+        #tooltip{
+            position:absolute;
+            opacity:0;
+            background:rgba(44,62,80,0.95);
+            color:white;
+            padding:12px;
+            border-radius:8px;
+            pointer-events:none;
+            transition:0.2s;
+            font-size:14px;
+            box-shadow:0 4px 10px rgba(0,0,0,0.25);
+        }
+
+        .legend-text{
+            font-size:12px;
+            fill:#555;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="main-card">
+
+    <h1 id="title">Carte Thermique du PIB des Pays Africains</h1>
+
+    <p id="description">
+        Intensité des couleurs selon le niveau du PIB
+    </p>
+
+    <div id="chart"></div>
+
+    <div id="tooltip"></div>
+
+</div>
+
+<script>
+
+    // =========================
+    // DONNÉES
+    // =========================
+
+    const data = [
+        { country: "Nigéria", gdp: 477, status: "Émergent" },
+        { country: "Égypte", gdp: 398, status: "Émergent" },
+        { country: "Afrique du Sud", gdp: 373, status: "Émergent" },
+        { country: "Algérie", gdp: 224, status: "En transition" },
+        { country: "Éthiopie", gdp: 156, status: "En développement" },
+        { country: "Maroc", gdp: 147, status: "En transition" },
+        { country: "Kenya", gdp: 112, status: "En transition" },
+        { country: "Angola", gdp: 93, status: "En développement" },
+        { country: "Côte d'Ivoire", gdp: 78, status: "En développement" },
+        { country: "Tanzanie", gdp: 75, status: "En développement" },
+        { country: "Ghana", gdp: 73, status: "En développement" },
+        { country: "RDC", gdp: 67, status: "En développement" },
+        { country: "Tunisie", gdp: 51, status: "En transition" },
+        { country: "Cameroun", gdp: 48, status: "En développement" },
+        { country: "Sénégal", gdp: 31, status: "En développement" }
+    ];
+
+    // =========================
+    // CONFIGURATION
+    // =========================
+
+    const width = 850;
+    const height = 700;
+
+    const cellWidth = 500;
+    const cellHeight = 35;
+
+    const svg = d3.select("#chart")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
+
+    const tooltip = d3.select("#tooltip");
+
+    // =========================
+    // ÉCHELLE DES COULEURS
+    // =========================
+
+    const colorScale = d3.scaleSequential()
+        .domain([0, d3.max(data, d => d.gdp)])
+        .interpolator(d3.interpolateYlOrRd);
+
+    // =========================
+    // DESSIN DES CELLULES
+    // =========================
+
+    svg.selectAll(".cell")
+        .data(data)
+        .enter()
+        .append("rect")
+        .attr("class", "cell")
+        .attr("x", 220)
+        .attr("y", (d, i) => 50 + i * 40)
+        .attr("width", cellWidth)
+        .attr("height", cellHeight)
+        .attr("rx", 8)
+        .attr("fill", d => colorScale(d.gdp))
+
+        // TOOLTIP
+        .on("mouseover", (event, d) => {
+
+            tooltip
+                .style("opacity", 1)
+                .html(`
+                    <strong>${d.country}</strong><br>
+                    PIB : ${d.gdp} milliards USD<br>
+                    Statut :
+                    <span style="color:#f1c40f">
+                        ${d.status}
+                    </span>
+                `);
+
+        })
+
+        .on("mousemove", (event) => {
+
+            tooltip
+                .style("left", (event.pageX + 15) + "px")
+                .style("top", (event.pageY - 60) + "px");
+
+        })
+
+        .on("mouseout", () => {
+
+            tooltip.style("opacity", 0);
+
+        });
+
+    // =========================
+    // NOM DES PAYS
+    // =========================
+
+    svg.selectAll(".country-label")
+        .data(data)
+        .enter()
+        .append("text")
+        .attr("class", "country-label")
+        .attr("x", 200)
+        .attr("y", (d, i) => 72 + i * 40)
+        .text(d => d.country);
+
+    // =========================
+    // VALEURS PIB
+    // =========================
+
+    svg.selectAll(".value-label")
+        .data(data)
+        .enter()
+        .append("text")
+        .attr("class", "value-label")
+        .attr("x", 470)
+        .attr("y", (d, i) => 72 + i * 40)
+        .text(d => d.gdp + " Md");
+
+    // =========================
+    // LÉGENDE
+    // =========================
+
+    const defs = svg.append("defs");
+
+    const linearGradient = defs.append("linearGradient")
+        .attr("id", "legend-gradient");
+
+    linearGradient.selectAll("stop")
+        .data([
+            { offset: "0%", color: "#ffffcc" },
+            { offset: "25%", color: "#ffeda0" },
+            { offset: "50%", color: "#feb24c" },
+            { offset: "75%", color: "#fd8d3c" },
+            { offset: "100%", color: "#e31a1c" }
+        ])
+        .enter()
+        .append("stop")
+        .attr("offset", d => d.offset)
+        .attr("stop-color", d => d.color);
+
+    svg.append("rect")
+        .attr("x", 220)
+        .attr("y", 660)
+        .attr("width", 300)
+        .attr("height", 18)
+        .style("fill", "url(#legend-gradient)");
+
+    svg.append("text")
+        .attr("class", "legend-text")
+        .attr("x", 220)
+        .attr("y", 650)
+        .text("PIB faible");
+
+    svg.append("text")
+        .attr("class", "legend-text")
+        .attr("x", 470)
+        .attr("y", 650)
+        .text("PIB élevé");
+
+</script>
+
+</body>
+</html>

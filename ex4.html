@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Carte Choropleth Afrique - PIB</title>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+
+    <style>
+
+        :root{
+            --dark:#2c3e50;
+            --light:#f4f6f7;
+        }
+
+        body{
+            margin:0;
+            font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:var(--light);
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            min-height:100vh;
+        }
+
+        .main-card{
+            background:white;
+            padding:30px;
+            border-radius:18px;
+            box-shadow:0 15px 35px rgba(0,0,0,0.12);
+        }
+
+        #title{
+            text-align:center;
+            color:var(--dark);
+            margin-bottom:10px;
+            font-size:30px;
+        }
+
+        #description{
+            text-align:center;
+            color:#7f8c8d;
+            margin-bottom:20px;
+        }
+
+        svg{
+            display:block;
+            margin:auto;
+        }
+
+        .country{
+            stroke:white;
+            stroke-width:1px;
+            transition:0.3s;
+            cursor:pointer;
+        }
+
+        .country:hover{
+            stroke:#000;
+            stroke-width:2px;
+        }
+
+        #tooltip{
+            position:absolute;
+            opacity:0;
+            background:rgba(44,62,80,0.95);
+            color:white;
+            padding:12px;
+            border-radius:8px;
+            pointer-events:none;
+            transition:0.2s;
+            font-size:14px;
+            box-shadow:0 4px 10px rgba(0,0,0,0.25);
+        }
+
+        .legend-text{
+            font-size:12px;
+            fill:#555;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="main-card">
+
+    <h1 id="title">Carte Choropleth du PIB Africain</h1>
+
+    <p id="description">
+        Couleurs selon le niveau du PIB des pays africains
+    </p>
+
+    <svg width="950" height="700"></svg>
+
+    <div id="tooltip"></div>
+
+</div>
+
+<script>
+
+    // =========================
+    // DONNÉES PIB
+    // =========================
+
+    const gdpData = {
+
+        "Nigeria": 477,
+        "Egypt": 398,
+        "South Africa": 373,
+        "Algeria": 224,
+        "Ethiopia": 156,
+        "Morocco": 147,
+        "Kenya": 112,
+        "Angola": 93,
+        "Ivory Coast": 78,
+        "Tanzania": 75,
+        "Ghana": 73,
+        "Democratic Republic of the Congo": 67,
+        "Tunisia": 51,
+        "Cameroon": 48,
+        "Senegal": 31
+
+    };
+
+    // =========================
+    // SVG
+    // =========================
+
+    const svg = d3.select("svg");
+
+    const width = +svg.attr("width");
+    const height = +svg.attr("height");
+
+    const tooltip = d3.select("#tooltip");
+
+    // =========================
+    // PROJECTION
+    // =========================
+
+    const projection = d3.geoMercator()
+        .center([20, 5])
+        .scale(500)
+        .translate([width / 2, height / 2]);
+
+    const path = d3.geoPath()
+        .projection(projection);
+
+    // =========================
+    // ÉCHELLE DE COULEUR
+    // =========================
+
+    const colorScale = d3.scaleSequential()
+        .domain([0, 500])
+        .interpolator(d3.interpolateYlOrRd);
+
+    // =========================
+    // CHARGEMENT GEOJSON
+    // =========================
+
+    d3.json("https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.geojson")
+        .then(function(data){
+
+            // Garder uniquement l'Afrique
+            const africa = data.features.filter(
+                d => d.properties.continent === "Africa"
+            );
+
+            // Dessin carte
+            svg.selectAll("path")
+                .data(africa)
+                .enter()
+                .append("path")
+                .attr("class", "country")
+                .attr("d", path)
+
+                .attr("fill", d => {
+
+                    const country = d.properties.name;
+                    const gdp = gdpData[country];
+
+                    return gdp
+                        ? colorScale(gdp)
+                        : "#dfe6e9";
+
+                })
+
+                // TOOLTIP
+                .on("mouseover", (event, d) => {
+
+                    const country = d.properties.name;
+                    const gdp = gdpData[country];
+
+                    tooltip
+                        .style("opacity", 1)
+                        .html(`
+                            <strong>${country}</strong><br>
+                            ${
+                                gdp
+                                ? `PIB : ${gdp} milliards USD`
+                                : `Aucune donnée disponible`
+                            }
+                        `);
+
+                })
+
+                .on("mousemove", (event) => {
+
+                    tooltip
+                        .style("left", (event.pageX + 15) + "px")
+                        .style("top", (event.pageY - 60) + "px");
+
+                })
+
+                .on("mouseout", () => {
+
+                    tooltip.style("opacity", 0);
+
+                });
+
+            // =========================
+            // LÉGENDE
+            // =========================
+
+            const defs = svg.append("defs");
+
+            const linearGradient = defs.append("linearGradient")
+                .attr("id", "legend-gradient");
+
+            linearGradient.selectAll("stop")
+                .data([
+                    { offset: "0%", color: "#ffffcc" },
+                    { offset: "25%", color: "#ffeda0" },
+                    { offset: "50%", color: "#feb24c" },
+                    { offset: "75%", color: "#fd8d3c" },
+                    { offset: "100%", color: "#e31a1c" }
+                ])
+                .enter()
+                .append("stop")
+                .attr("offset", d => d.offset)
+                .attr("stop-color", d => d.color);
+
+            svg.append("rect")
+                .attr("x", 40)
+                .attr("y", 630)
+                .attr("width", 250)
+                .attr("height", 18)
+                .style("fill", "url(#legend-gradient)");
+
+            svg.append("text")
+                .attr("class", "legend-text")
+                .attr("x", 40)
+                .attr("y", 620)
+                .text("PIB faible");
+
+            svg.append("text")
+                .attr("class", "legend-text")
+                .attr("x", 220)
+                .attr("y", 620)
+                .text("PIB élevé");
+
+        });
+
+</script>
+
+</body>
+</html>
